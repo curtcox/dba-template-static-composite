@@ -1,0 +1,47 @@
+# Publish site/index.html to HashBin on every push to main, then (optionally) start a cronly job
+# and tell a subetha topic. No stored secret: setup-dba trades this job's GitHub OIDC token for a
+# devicebasedauth.org workload credential under the trust policy named by the DBA_POLICY variable.
+name: Publish
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # lets the job ask GitHub for its OIDC token
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # Does nothing until scripts/setup.sh has set the repository variables.
+    if: vars.DBA_POLICY != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: curtcox/dba-actions/setup-dba@9135780cde19dcec9653106f50634e584ab01df8
+        with:
+          policy: ${{ vars.DBA_POLICY }}
+      - id: page
+        uses: curtcox/dba-actions/hashbin-publish@9135780cde19dcec9653106f50634e584ab01df8
+        with:
+          path: site/index.html
+          content-type: text/html
+          retention-months: '1'
+          provenance: 'true'
+      - if: vars.CRONLY_JOB != ''
+        uses: curtcox/dba-actions/cronly-job@9135780cde19dcec9653106f50634e584ab01df8
+        with:
+          job: ${{ vars.CRONLY_JOB }}
+          input: '{"url":"${{ steps.page.outputs.url }}","cid":"${{ steps.page.outputs.cid }}"}'
+      - if: vars.SUBETHA_TOPIC != ''
+        uses: curtcox/dba-actions/subetha-notify@9135780cde19dcec9653106f50634e584ab01df8
+        with:
+          topic: ${{ vars.SUBETHA_TOPIC }}
+          title: ${{ github.repository }} published
+          message: New version at ${{ steps.page.outputs.url }}
+          click: ${{ steps.page.outputs.url }}
+          tags: rocket

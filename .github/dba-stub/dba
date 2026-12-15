@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# A stand-in for the dba CLI, for CI only: logs each call to $DBA_STUB_LOG and answers `dba curl`
+# as HashBin, devicebasedauth.org, cronly and subetha would. Never used by the publish workflow.
+set -euo pipefail
+printf '%s\n' "$*" >> "${DBA_STUB_LOG:?DBA_STUB_LOG is not set}"
+[[ "${1:-}" == "curl" ]] || { echo "stub dba: only curl is stubbed" >&2; exit 2; }
+url="${*: -1}"; headers=""
+while (( $# )); do [[ "$1" == "-D" ]] && headers="$2"; shift; done
+case "$url" in
+  https://hashbin.org/api/content\?*) echo '{"cid":"AAAAAABPstubcid1"}' ;;
+  https://devicebasedauth.org/api/v1/provenance) echo '{"statement":"eyJ0.eyJ1.sig","payload":{}}' ;;
+  https://hashbin.org/api/content/*/provenance) echo '{"jti":"prv_0000000000000001","kind":"github.actions"}' ;;
+  https://cronly.org/api/jobs/*/run) echo '{"run":{"id":"acct:site-check:manual:k1","job":"site-check","status":"queued","reserved_microdollars":2500}}' ;;
+  https://subetha.us/*)
+    [[ -n "$headers" ]] && printf 'HTTP/2 200\r\nx-cost-micros: 650\r\nx-message-id: 01JSTUBMSG\r\n\r\n' > "$headers"
+    echo '{"id":"01JSTUBMSG","topic":"@me/site"}' ;;
+  *) echo "stub dba: unexpected URL $url" >&2; exit 22 ;;
+esac

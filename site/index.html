@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My page</title>
+<style>
+  body { font: 1rem/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; color: #1b1b1f; }
+  code { background: #f0f0f3; padding: 0 .25em; border-radius: 3px; }
+</style>
+</head>
+<body>
+<main>
+<h1>My page</h1>
+<p>This page is published to <a href="https://hashbin.org">HashBin</a> on every push to <code>main</code>,
+by a GitHub Actions job that holds no stored secret: it trades its own GitHub OIDC token for a
+short-lived <a href="https://devicebasedauth.org">devicebasedauth.org</a> credential.</p>
+<p>Edit <code>site/index.html</code> and push.</p>
+</main>
+</body>
+</html>

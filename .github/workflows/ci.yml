@@ -1,0 +1,53 @@
+# Exercises the template's wiring on every push and pull request, with no DBA account: the same
+# Actions the publish workflow uses run against a stub dba (.github/dba-stub/dba) that answers as
+# HashBin, cronly and subetha would, and scripts/check-wiring.sh checks what they sent.
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: bash scripts/check-site.sh site/index.html
+      - run: shellcheck scripts/*.sh .github/dba-stub/dba
+      - run: bash scripts/setup.sh --dry-run --repository-id 1 --owner-id 2 --topic @me/site > "$RUNNER_TEMP/plan.txt" && cat "$RUNNER_TEMP/plan.txt"
+
+  wiring:
+    runs-on: ubuntu-latest
+    env:
+      DBA_STUB_LOG: ${{ github.workspace }}/.dba-calls
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - run: echo "$GITHUB_WORKSPACE/.github/dba-stub" >> "$GITHUB_PATH"
+      - id: page
+        uses: curtcox/dba-actions/hashbin-publish@9135780cde19dcec9653106f50634e584ab01df8
+        with:
+          path: site/index.html
+          content-type: text/html
+          retention-months: '1'
+          provenance: 'true'
+      - id: job
+        uses: curtcox/dba-actions/cronly-job@9135780cde19dcec9653106f50634e584ab01df8
+        with:
+          job: site-check
+          input: '{"url":"${{ steps.page.outputs.url }}","cid":"${{ steps.page.outputs.cid }}"}'
+      - id: notify
+        uses: curtcox/dba-actions/subetha-notify@9135780cde19dcec9653106f50634e584ab01df8
+        with:
+          topic: '@me/site'
+          title: ${{ github.repository }} published
+          message: New version at ${{ steps.page.outputs.url }}
+          click: ${{ steps.page.outputs.url }}
+      - run: bash scripts/check-wiring.sh "$DBA_STUB_LOG"
+        env:
+          CID: ${{ steps.page.outputs.cid }}
+          URL: ${{ steps.page.outputs.url }}
+          PROVENANCE: ${{ steps.page.outputs.provenance }}
+          RUN_ID: ${{ steps.job.outputs.run-id }}
+          MESSAGE_ID: ${{ steps.notify.outputs.message-id }}

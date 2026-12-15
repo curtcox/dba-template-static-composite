@@ -1,0 +1,13 @@
+{
+  "kind": "github",
+  "name": "publish site from main",
+  "match": {
+    "ref": ["refs/heads/main"],
+    "workflow_ref": ".github/workflows/publish.yml",
+    "event_name": ["push", "workflow_dispatch"],
+    "runner_environment": "github-hosted"
+  },
+  "aud": ["hashbin.org"],
+  "grants": [{ "actions": ["hashbin:content:write"] }],
+  "token_lifetime_s": 900
+}
